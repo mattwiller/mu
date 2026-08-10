@@ -1,0 +1,54 @@
+{
+  "name": "mu-conv",
+  "version": "0.1.0",
+  "description": "Standards-based (UCUM) unit conversion in float64, exact rational, and 34-digit decimal; mattwiller/mu compiled to Wasm",
+  "keywords": [
+    "ucum",
+    "units",
+    "convert",
+    "unit-conversion",
+    "measurement",
+    "quantity",
+    "wasm",
+    "webassembly"
+  ],
+  "license": "BSD-3-Clause",
+  "author": "Matt Willer",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./mu.wasm": "./mu.wasm",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#wasm-source": {
+      "node": "./src/loader.node.js",
+      "bun": "./src/loader.node.js",
+      "deno": "./src/loader.node.js",
+      "default": "./src/loader.web.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "mu.wasm",
+    "src/",
+    "README.md",
+    "LICENSE.md",
+    "LICENSE-UCUM.md"
+  ],
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "bench": "node scripts/bench.mjs",
+    "prepack": "npm test && npm run bench"
+  }
+}
