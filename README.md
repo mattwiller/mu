@@ -1,8 +1,9 @@
-# mu - Unit conversion algebra in Golang
+# mu - Universal unit conversion algebra
 
 [![GoDoc](https://godoc.org/github.com/mattwiller/mu?status.svg)](https://godoc.org/github.com/mattwiller/mu)
 
 Fast numeric conversion between units of measurement, using the [UCUM][ucum] standard.
+The library is available natively in Go, or as a WebAssembly module via [npm](#js--wasm).
 
 [ucum]: https://ucum.org/ucum
 
@@ -164,9 +165,9 @@ Neither ever returns a silently flushed zero. Conversion factors and ordinary ar
 and `Converter.SpecialEnds` describes both ends of a conversion through a transcendental special unit.
 `mu/dec` and `mu/apd` are built entirely on these two methods; they can be used to support other value types as well.
 
-## JavaScript / Wasm
+## JS / Wasm
 
-The library is also available via npm as [`mu-conv`](./npm): it uses the same conversion core compiled to WebAssembly,
+The library is also available via npm as [`mu-conv`][mu-conv]: it uses the same conversion core compiled to WebAssembly,
 with the UCUM tables embedded and no dependencies.
 
 ```sh
@@ -176,10 +177,12 @@ npm install mu-conv
 ```js
 import { load } from "mu-conv";
 const mu = await load(); // Hydrate conversion factors from embedded data tables, ~7 ms
-mu.convert(1, "kg", "[lb_av]");  // 2.2046226218487757
+const pounds = mu.convert(1, "kg", "[lb_av]");  // 2.2046226218487757
 ```
 
 The raw WebAssembly interface is documented in [`wasm/README.md`](./wasm/README.md).
+
+[mu-conv]: https://www.npmjs.com/package/mu-conv
 
 ## Limitations
 

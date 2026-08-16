@@ -9,8 +9,8 @@ A Wasm export layer over [mu](..), so a JS/TS (or any Wasm) host can convert UCU
 make wasm
 ```
 
-The module is a [wasip1 reactor][wasi-reactor]: the JS wrapper in `npm/index.js` calls the exported `_initialize()`
-once after instantiation to build the UCUM data tables.
+The module is a [wasip1 reactor][wasi-reactor]: the JS wrapper in [`npm/index.js`](../npm/index.js) calls
+`_initialize()` once after instantiation to build the UCUM data tables.
 
 [wasi-reactor]: https://go.dev/blog/wasmexport#building-a-wasi-reactor
 
@@ -81,26 +81,6 @@ mu_last_error() -> i64
 Malformed values and unknown units return the sentinel plus a message via
 `mu_last_error`: e.g. `mu: source unit "xx": …`
 
-## JS wrapper
-
-```js
-import { instantiate } from "mu-conv";
-
-const mu = await instantiate("mu.wasm");  // URL, path, or bytes
-
-mu.convert(1, "kg", "[lb_av]");             // 2.2046226218487757 (number)
-mu.convertString("1", "kg", "[lb_av]");    // "2.2046226218487757"
-mu.convertRational("1", "kg", "[lb_av]");        // exact fraction
-mu.convertDecimal("100", "Cel", "[degF]");  // "212"
-mu.convertString("1", "KG", "G", { caseInsensitive: true });
-mu.validate("kg.m/s2");                     // throws on invalid
-mu.commensurable("B[W]", "W");              // true
-```
-
-`convert` takes and returns a JS number; the other functions take values as
-strings (numbers are coerced via `String()`) and return strings. All throw
-`Error` on failure.
-
 ## Layout
 
 - `wasm/api.go` — the platform-neutral core; all logic lives here and is
@@ -108,5 +88,3 @@ strings (numbers are coerced via `String()`) and return strings. All throw
 - `cmd/muwasm/main.go` — the `//go:wasmexport` shim: pointer arithmetic
   only, no branches worth testing. `stub.go` keeps `go build ./...` green on
   non-wasm platforms.
-- `npm/index.js` — the host wrapper implementing the ABI above, published
-  as the `mu-conv` package.
