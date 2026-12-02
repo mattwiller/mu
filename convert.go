@@ -201,7 +201,8 @@ func (s *specialSide) end() SpecialEnd {
 
 // Float64 converts x from the source to the target unit. It returns an error wrapping [ErrRange] when x or the result is
 // not finite, or when the conversion coefficients overflow or underflow float64.  Such a converter is still usable via
-// [Converter.Rat].
+// [Converter.Rat]. Affine conversions (temperature scales) are evaluated with a single fused multiply-add, so results
+// are bit-identical on every platform.
 func (c *Converter) Float64(x float64) (float64, error) {
 	if c.f64Err != nil {
 		return 0, c.f64Err
@@ -225,7 +226,7 @@ func (c *Converter) float64Unchecked(x float64) float64 {
 	case kindRatio:
 		return x * c.aF64
 	case kindAffine:
-		return x*c.aF64 + c.bF64
+		return math.FMA(x, c.aF64, c.bF64)
 	default:
 		return c.specialF64(x)
 	}

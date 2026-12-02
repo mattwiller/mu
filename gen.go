@@ -211,7 +211,7 @@ func (t *dataSet) resolveArbitrary(a *atom) {
 }
 
 func mustParse(who string, expr string, t *dataSet) canonical {
-	c, err := parse(expr, t, false)
+	c, _, err := parse(expr, t, false)
 	if err != nil {
 		panic("mu: unit " + strconv.Quote(who) + ": bad definition " + strconv.Quote(expr) + ": " + err.Error())
 	}

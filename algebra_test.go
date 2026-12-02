@@ -1,6 +1,7 @@
 package mu
 
 import (
+	"errors"
 	"math/big"
 	"strings"
 	"testing"
@@ -276,6 +277,49 @@ func TestFromCanonicalCode(t *testing.T) {
 	milli, err := FromCanonical(mustParseT(t, "10*-3").Canonical())
 	assert.NilError(t, err)
 	assert.Equal(t, milli.String(), "1/1000")
+}
+
+// TestFromCanonicalTooLong: a magnitude with more digits than the parser accepts is refused rather than handed out as a
+// code that does not re-parse.
+func TestFromCanonicalTooLong(t *testing.T) {
+	u := mustParseT(t, "10*100.10*100.10*100")
+	r, err := FromCanonical(u.Canonical())
+	assert.Assert(t, r == nil)
+	assert.Assert(t, errors.Is(err, ErrComplexity), "err = %v", err)
+	assert.Equal(t, err.Error(), "mu: expression too complex: canonical code exceeded maximum size (255)")
+}
+
+// TestAlgebraMixedModes: composing units parsed case-insensitively yields a case-sensitive code that Parse reads back.
+func TestAlgebraMixedModes(t *testing.T) {
+	ci := func(code string) *Unit {
+		t.Helper()
+		u, err := CaseInsensitive.Parse(code)
+		assert.NilError(t, err, "CaseInsensitive.Parse(%q)", code)
+		return u
+	}
+	must := func(u *Unit, err error) *Unit {
+		t.Helper()
+		assert.NilError(t, err)
+		return u
+	}
+	cases := []struct {
+		got  *Unit
+		want string
+	}{
+		{must(mustParseT(t, "kPa").Mul(ci("M"))), "kPa.m"},
+		{must(ci("KG").Mul(ci("M"))), "kg.m"},
+		{must(ci("KPAL").Div(ci("[LB_AV]"))), "kPa/[lb_av]"},
+		{must(ci("M2").Pow(2)), "m4"},
+		{must(ci("MG{TOTAL}").Mul(mustParseT(t, "s"))), "mg{TOTAL}.s"},
+	}
+	for _, c := range cases {
+		assert.Equal(t, c.got.String(), c.want)
+		back, err := Parse(c.got.String())
+		assert.NilError(t, err, "reparse %q", c.got)
+		assert.Check(t, back.Canonical().Equal(c.got.Canonical()), "%q parses to a different unit", c.got)
+	}
+
+	assert.Equal(t, ci("CEL").Expanded(), "Cel")
 }
 
 // TestAlgebraOperandsUnchanged guards the shared factorization: composing must not mutate either operand, including

@@ -441,30 +441,32 @@ func (c Canonical) String() string {
 // Copies handed out by [Parse] are shared from a cache.
 type Unit struct {
 	code string
+	cs   string // code in the case-sensitive alphabet; equal to code unless parsed case-insensitively
 	can  canonical
 
-	// terms is the factorization of a unit built by Mul, Div or Pow, kept so that further composition can cancel out.
-	// Built on demand in the algebra methods.
+	// terms is the factorization of a unit built by Mul, Div or Pow, spelled in the case-sensitive alphabet and kept so
+	// that further composition can cancel out. Built on demand in the algebra methods.
 	terms []term
 }
 
 // String returns the unit's UCUM code: the code it was parsed from, or, for a unit built by Mul, Div, Pow or
-// FromCanonical, a code composed from the operands. A composed code re-parses to the same canonical form as long as
-// it's within the parser's length limit.
+// FromCanonical, a code composed from the operands' case-sensitive spellings, which [Parse] (case-sensitive) reads back
+// to the same canonical form whichever mode the operands were parsed in.
 func (u *Unit) String() string { return u.code }
 
 // Expanded returns u reduced to the UCUM base units, as an expression that carries its magnitude: "1000.g" for kg,
 // "7999320000.g/m4/s" for mm[Hg].min/L. Unlike [Canonical.String], it includes the factor, and the result parses back
-// to a unit that converts 1:1 with u.
+// to a unit that converts 1:1 with u as long as it fits the parser's 255-byte length limit; a magnitude with more
+// digits than that yields a longer code that Parse rejects with ErrSyntax.
 //
-// A special unit's canonical form describes its defining unit, not u, so Expanded returns u's own code instead
-// ([Unit.IsSpecial] tells the two apart). It is "1" for a dimensionless unit.
+// A special unit's canonical form describes its defining unit, not u, so Expanded returns u's own code, in the
+// case-sensitive alphabet, instead ([Unit.IsSpecial] tells the two apart). It is "1" for a dimensionless unit.
 func (u *Unit) Expanded() string {
 	if u.can.mag.rat == nil {
 		return ""
 	}
 	if u.can.sp != nil {
-		return u.code
+		return u.cs
 	}
 	return canonicalCode(u.Canonical())
 }

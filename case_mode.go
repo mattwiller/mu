@@ -24,11 +24,11 @@ var (
 // parse parses code against this variant's alphabet, uncached. It is the miss path of lookup; tests and benchmarks use
 // it to exercise the parser directly.
 func (s *modeState) parse(code string) (*Unit, error) {
-	c, err := parse(code, getTables(), s.isCaseInsensitive)
+	c, cs, err := parse(code, getTables(), s.isCaseInsensitive)
 	if err != nil {
 		return nil, err
 	}
-	return &Unit{code: code, can: c}, nil
+	return &Unit{code: code, cs: cs, can: c}, nil
 }
 
 // lookup returns the parsed unit for code, parsing and caching on a miss.
@@ -71,7 +71,8 @@ func (s *modeState) buildConverter(from, to string) (*Converter, error) {
 
 // CaseMode selects which alphabet of UCUM codes to parse against — case-sensitive or case-insensitive.
 // Units parsed under either mode are interchangeable: a [Unit] from [CaseInsensitive.Parse] can be used with
-// [NewConverterFromUnits] alongside one from [Parse].
+// [NewConverterFromUnits] alongside one from [Parse]. Codes composed by unit algebra (Mul, Div, Pow, FromCanonical) are
+// always written in the case-sensitive alphabet.
 type CaseMode bool
 
 func (m CaseMode) state() *modeState {

@@ -73,12 +73,20 @@ func FuzzParse(f *testing.F) {
 			assert.Assert(t, u.Canonical().Equal(ex.Canonical()),
 				"Parse(%q, ci=%v): expanded %q is a different unit", code, ci, e)
 		}
+
+		// The case-sensitive spelling that unit algebra composes from names
+		// the same unit.
+		csU, err := caseSensitiveState.parse(u.cs)
+		assert.NilError(t, err, "Parse(%q, ci=%v): case-sensitive spelling %q does not parse", code, ci, u.cs)
+		assert.Assert(t, u.can.equal(csU.can),
+			"Parse(%q, ci=%v): case-sensitive spelling %q is a different unit", code, ci, u.cs)
 	})
 }
 
 // FuzzAlgebra asserts that whatever Mul, Div, Pow and FromCanonical produce is UCUM that parses back to the canonical
-// form of the unit, except for a dimension overflow (see algebra.go) or a code past the length limit — which Mul, Div
-// and Pow refuse outright (ErrComplexity), leaving FromCanonical's magnitude-spelling code as the only long one.
+// form of the unit, except for a dimension overflow (see algebra.go) or a code past the length limit, which Mul, Div,
+// Pow and FromCanonical all refuse outright (ErrComplexity). Operands parsed case-insensitively compose to codes that
+// parse case-sensitively too.
 func FuzzAlgebra(f *testing.F) {
 	pairs := []struct {
 		a, b string
@@ -124,18 +132,36 @@ func FuzzAlgebra(f *testing.F) {
 			assert.Assert(t, cerr != nil || !ua.IsSpecial(), "special canonical accepted")
 		}
 
-		for _, r := range []*Unit{prod, quo, pow, can} {
-			if r == nil || len(r.String()) > maxCodeLength {
-				continue
+		check := func(r *Unit) {
+			if r == nil {
+				return
 			}
+			assert.Assert(t, len(r.String()) <= maxCodeLength, "%q.op(%q) = %q exceeds the parser's length limit", a, b, r)
 			back, err := Parse(r.String())
 			if err != nil {
 				assert.Assert(t, strings.Contains(err.Error(), dimOverflowMsg),
 					"%q.op(%q) = %q, which does not parse: %v", a, b, r, err)
-				continue
+				return
 			}
 			assert.Assert(t, back.Canonical().Equal(r.Canonical()),
 				"%q.op(%q) = %q, which parses to a different unit", a, b, r)
+		}
+		for _, r := range []*Unit{prod, quo, pow, can} {
+			check(r)
+		}
+
+		// Mixed modes: a case-insensitive operand on either side.
+		mixed := func(x, y *Unit) {
+			p, _ := x.Mul(y)
+			check(p)
+			q, _ := x.Div(y)
+			check(q)
+		}
+		if ia, err := CaseInsensitive.Parse(a); err == nil {
+			mixed(ia, ub)
+		}
+		if ib, err := CaseInsensitive.Parse(b); err == nil {
+			mixed(ua, ib)
 		}
 	})
 }

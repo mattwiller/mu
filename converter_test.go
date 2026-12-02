@@ -34,6 +34,19 @@ func TestCoefficients(t *testing.T) {
 	assert.Assert(t, !ok, "special conversion reported linear coefficients")
 }
 
+// TestAffineFloat64Deterministic pins the bits of an affine conversion: one fused multiply-add, whatever the platform.
+// An unfused x*a + b rounds twice and gives -511.98357999999996 for this input.
+func TestAffineFloat64Deterministic(t *testing.T) {
+	c, err := NewConverter("Cel", "[degF]")
+	assert.NilError(t, err)
+	got, err := c.Float64(-302.2131)
+	assert.NilError(t, err)
+	assert.Equal(t, got, -511.98358)
+	got, err = c.Float64(100)
+	assert.NilError(t, err)
+	assert.Equal(t, got, 212.0)
+}
+
 // TestCoefficientsExactWhenFloat64Fails proves Coefficients does not surface f64Err: a converter whose float64
 // coefficient is unrepresentable still hands out the exact rationals.
 func TestCoefficientsExactWhenFloat64Fails(t *testing.T) {

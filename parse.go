@@ -12,27 +12,40 @@ const maxParenDepth = 10
 
 var oversizeCodeMsg = "code exceeded maximum size (" + strconv.FormatInt(maxCodeLength, 10) + ")"
 
-func parse(code string, t *dataSet, ci bool) (canonical, error) {
+func parse(code string, t *dataSet, ci bool) (canonical, string, error) {
 	if code == "" {
-		return canonical{}, parseErr(code, 0, ErrSyntax, "empty unit expression")
+		return canonical{}, "", parseErr(code, 0, ErrSyntax, "empty unit expression")
 	}
 	if len(code) > maxCodeLength {
-		return canonical{}, parseErr(code, maxCodeLength+1, ErrSyntax, oversizeCodeMsg)
+		return canonical{}, "", parseErr(code, maxCodeLength+1, ErrSyntax, oversizeCodeMsg)
 	}
 	for i := 0; i < len(code); i++ {
 		if code[i] > 127 {
-			return canonical{}, parseErr(code, i, ErrSyntax, "non-ASCII character")
+			return canonical{}, "", parseErr(code, i, ErrSyntax, "non-ASCII character")
 		}
 	}
 	p := parser{t: t, s: code, ci: ci}
 	c, err := p.parseTerm()
 	if err != nil {
-		return canonical{}, err
+		return canonical{}, "", err
 	}
 	if p.i < len(p.s) {
-		return canonical{}, parseErr(code, p.i, ErrSyntax, "unbalanced ')'")
+		return canonical{}, "", parseErr(code, p.i, ErrSyntax, "unbalanced ')'")
 	}
-	return c, nil
+	if len(p.edits) == 0 {
+		return c, code, nil
+	}
+	// Edits are recorded left to right and never overlap.
+	var b strings.Builder
+	b.Grow(len(code))
+	last := 0
+	for _, e := range p.edits {
+		b.WriteString(code[last:e.start])
+		b.WriteString(e.cs)
+		last = e.end
+	}
+	b.WriteString(code[last:])
+	return c, b.String(), nil
 }
 
 func canonicalErr(code string, pos int, err error) *ParseError {
@@ -59,11 +72,18 @@ func isOpOrEnd(c byte) bool { return c == '.' || c == '/' || c == ')' }
 //
 // "." and "/" are left-associative: s/4/m means ((s/4)/m).
 type parser struct {
-	t  *dataSet
-	s  string
-	i  int
-	d  int
-	ci bool // parse against the case-insensitive codes
+	t     *dataSet
+	s     string
+	i     int
+	d     int
+	ci    bool      // parse against the case-insensitive codes
+	edits []symEdit // CI mode only: case-sensitive spelling of each symbol, in input order
+}
+
+// symEdit replaces the symbol at code[start:end] with its case-sensitive spelling.
+type symEdit struct {
+	start, end int
+	cs         string
 }
 
 // parseTerm parses components until end of input or a closing paren.
@@ -246,6 +266,13 @@ func (p *parser) symbol(inv bool) (canonical, error) {
 	a, pr := p.t.lookupSymbol(sym, p.ci)
 	if a == nil {
 		return canonical{}, parseErr(p.s, start, ErrUnknownUnit, "unknown unit "+strconv.Quote(sym))
+	}
+	if p.ci {
+		cs := a.code
+		if pr != nil {
+			cs = pr.code + a.code
+		}
+		p.edits = append(p.edits, symEdit{start, start + len(sym), cs})
 	}
 	comp := p.t.lookupAtom(a)
 	if pr != nil {

@@ -18,15 +18,15 @@ func (u *Unit) factors() []term {
 	if u.terms != nil {
 		return u.terms
 	}
-	if u.code == "1" {
+	if u.cs == "1" {
 		return nil
 	}
-	if simpleCode(u.code) {
-		if sym, exp, err := peelExponent(u.code); err == nil {
+	if simpleCode(u.cs) {
+		if sym, exp, err := peelExponent(u.cs); err == nil {
 			return []term{{sym, exp}}
 		}
 	}
-	return []term{{u.code, 1}}
+	return []term{{u.cs, 1}}
 }
 
 // simpleCode reports whether code is a single unit symbol: one that composes into a larger expression without
@@ -184,7 +184,7 @@ func composed(c canonical, ts []term) (*Unit, error) {
 	if len(code) > maxCodeLength {
 		return nil, &wrapError{"mu: expression too complex: composed " + oversizeCodeMsg, ErrComplexity}
 	}
-	return &Unit{code: code, can: c, terms: ts}, nil
+	return &Unit{code: code, cs: code, can: c, terms: ts}, nil
 }
 
 // Mul returns the product of u and v: the unit of a quantity in u times one in v. It returns [ErrSpecialContext] if
@@ -246,7 +246,8 @@ func (u *Unit) Pow(n int) (*Unit, error) {
 // canonical form of kg.
 //
 // It returns [ErrSpecialContext] for a special unit's canonical form, since that describes the function's defining
-// unit, not the unit itself; keep the original Unit for those.
+// unit, not the unit itself; keep the original Unit for those. It returns [ErrComplexity] when that code would exceed
+// the parser's 255-byte length limit, so every unit it returns re-parses.
 func FromCanonical(c Canonical) (*Unit, error) {
 	if c.c.mag.rat == nil {
 		return nil, errors.New("mu: invalid canonical form")
@@ -257,7 +258,11 @@ func FromCanonical(c Canonical) (*Unit, error) {
 	if c.c.mag.rat.Sign() <= 0 {
 		return nil, &wrapError{"mu: invalid unit expression: canonical magnitude is not positive", ErrSyntax}
 	}
-	return &Unit{code: canonicalCode(c), can: c.c}, nil
+	code := canonicalCode(c)
+	if len(code) > maxCodeLength {
+		return nil, &wrapError{"mu: expression too complex: canonical " + oversizeCodeMsg, ErrComplexity}
+	}
+	return &Unit{code: code, cs: code, can: c.c}, nil
 }
 
 // canonicalCode renders a canonical form as a UCUM expression that carries its magnitude: the numerator as a leading

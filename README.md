@@ -73,6 +73,9 @@ conv.Float64(12)  // 129.16692500051667 ft2
 
 Special units (e.g. `Cel`, `B[W]`, `[pH]`) cannot be composed and return `ErrSpecialContext`.
 `Pow` accepts exponents in ±128; a dimension exponent outside of `int8` range returns `ErrSyntax`.
+Composed codes are always written in the case-sensitive alphabet and parse back with `mu.Parse`; where a code would
+exceed the parser's 255-byte limit, `Mul`, `Div`, `Pow` and `FromCanonical` return `ErrComplexity` instead.
+`Expanded` writes the magnitude out in full, so a unit with a very large magnitude can expand past that limit.
 
 ### Unit metadata
 
@@ -119,7 +122,8 @@ mu.CaseInsensitive.Convert(100, "CEL", "[DEGF]") // 212
 mu.CaseInsensitive.Validate("kpal")              // nil (valid): kPa's CI code is KPAL, not KPA
 ```
 
-Each mode caches separately, but units parsed under either mode are interchangeable once parsed.
+Each mode caches separately, but units parsed under either mode are interchangeable once parsed; composing them
+yields case-sensitive codes (`KG` times `M` is `kg.m`).
 
 ### Decimal values
 
