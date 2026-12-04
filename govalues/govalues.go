@@ -8,9 +8,10 @@
 // fixed scale leaves fewer than 19 significant digits. Arithmetic rounds half to even. Values or results outside that
 // range, including nonzero results that would round to zero, return an error wrapping mu.ErrRange.
 //
-// Square roots are evaluated natively. Other transcendental special functions use the root's float64 closures because
-// the Go 1.21-compatible release of govalues/decimal does not provide them; values on either side of such a function
-// are kept exact, so only the input and the result must fit the range above.
+// Square roots, exponentials, logarithms, and powers of 2, 10, 100, and 1000 are evaluated natively. When a native
+// evaluation leaves the range above, such as the canonical 1E20 W of 20 B[W] in TW, the conversion is retried through
+// the root's float64 closures with exact intermediates, so only the input and the result must fit. The tangent
+// functions and homeopathic potency hpQ always use the float64 closures.
 package govalues
 
 import (

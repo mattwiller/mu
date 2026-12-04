@@ -34,6 +34,7 @@ func wrapConverter(c *mu.Converter) *Converter {
 	from, to, _ := c.SpecialEnds()
 	s := &specialConv{from: newSide(from), to: newSide(to), magRat: new(big.Rat).Quo(from.Magnitude, to.Magnitude)}
 	s.fallback = s.from.isFallback() || s.to.isFallback()
+	s.retry = s.from.isWide() || s.to.isWide()
 	if !s.fallback {
 		s.magDec, s.err = ratToDecimal(s.magRat, "conversion coefficient")
 	}
@@ -82,7 +83,7 @@ func checkedQuo(a, b decimal.Decimal) (decimal.Decimal, error) {
 // checkedFMA evaluates d*a+b without intermediate rounding. Zero is valid only when the fixed-width operands cancel
 // exactly; otherwise it is an underflow. The exact check allocates, but runs only on a zero result.
 func checkedFMA(d, a, b decimal.Decimal) (decimal.Decimal, error) {
-	out, err := d.FMA(a, b)
+	out, err := b.AddMul(d, a)
 	if err != nil {
 		return decimal.Decimal{}, rangeError(err)
 	}
@@ -114,6 +115,7 @@ type specialConv struct {
 	magRat   *big.Rat
 	magDec   decimal.Decimal
 	fallback bool // an end evaluates its function through the root's float64 closures
+	retry    bool // an end's native function is wide: when the decimal evaluation fails, retry through float64
 	err      error
 }
 
@@ -145,11 +147,37 @@ func (s *specialSide) isFallback() bool {
 	return s.fn == nil && s.toF64 != nil
 }
 
-// convert composes the ends directly: fFrom(d*pFrom) * (magFrom/magTo), then the inverse target function and prefix.
+// isWide reports whether the end's native function can leave decimal's range even when the conversion's result fits.
+func (s *specialSide) isWide() bool {
+	return s.fn != nil && s.fn.wide
+}
+
+// ratFn is the decimal-native pair usable on the exact-rational path. A wide function is excluded there: its decimal
+// result need not fit, so the end uses the root's float64 closures instead.
+func (s *specialSide) ratFn() *govaluesFunc {
+	if s.fn != nil && !s.fn.wide {
+		return s.fn
+	}
+	return nil
+}
+
+// convert evaluates in decimal when every end has a native function. A wide function leaves decimal's range on
+// conversions such as B[W] to TW, whose canonical value 1E20 W cancels against the magnitude ratio; a failed decimal
+// evaluation is therefore retried on the exact-rational path, where only the result must fit.
 func (s *specialConv) convert(d decimal.Decimal) (decimal.Decimal, error) {
 	if s.fallback {
 		return s.convertFallback(d)
 	}
+	out, err := s.convertNative(d)
+	if err != nil && s.retry {
+		return s.convertFallback(d)
+	}
+	return out, err
+}
+
+// convertNative composes the ends directly: fFrom(d*pFrom) * (magFrom/magTo), then the inverse target function and
+// prefix.
+func (s *specialConv) convertNative(d decimal.Decimal) (decimal.Decimal, error) {
 	if s.err != nil {
 		return decimal.Decimal{}, s.err
 	}
@@ -210,8 +238,8 @@ func (s *specialSide) toRat(x *big.Rat) (*big.Rat, error) {
 	if s.pRat != nil {
 		x.Mul(x, s.pRat)
 	}
-	if s.fn != nil {
-		return viaDecimal(x, s.fn.toDec)
+	if fn := s.ratFn(); fn != nil {
+		return viaDecimal(x, fn.toDec)
 	}
 	if s.toF64 == nil {
 		return x, nil
@@ -232,7 +260,7 @@ func (s *specialSide) toRat(x *big.Rat) (*big.Rat, error) {
 func (s *specialSide) fromRat(m *big.Rat) (*big.Rat, error) {
 	var err error
 	switch {
-	case s.fn != nil:
+	case s.ratFn() != nil:
 		m, err = viaDecimal(m, s.fn.fromDec)
 	case s.fromF64 != nil:
 		var f float64

@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: [ '1.21', '1.26' ]
+        go-version: [ '1.22', '1.26' ]
     env:
       TINYGO_VERSION: '0.41.1'
       TINYGO_SHA256: e156d1d93a376eef639a4143d13be07e8c463fb6cf2d7d447698ed4474d23e91

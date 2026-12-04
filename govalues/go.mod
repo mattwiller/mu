@@ -1,9 +1,9 @@
 module github.com/mattwiller/mu/govalues
 
-go 1.21
+go 1.22
 
 require (
-	github.com/govalues/decimal v0.1.29
+	github.com/govalues/decimal v0.1.36
 	github.com/mattwiller/mu v0.2.0
 	gotest.tools/v3 v3.5.2
 )

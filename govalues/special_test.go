@@ -25,6 +25,15 @@ func TestSpecialsDecimal(t *testing.T) {
 		{"19", "[hp'_X]", "1", "0.0000000000000000001"},
 		{"0.0000000000000000001", "1", "B", "-19"},
 		{"-19", "B", "1", "0.0000000000000000001"},
+		// Native evaluation keeps digits float64 cannot: e, sqrt(10), and logarithms of arguments within 1e-17 of 1.
+		{"1", "Np", "1", "2.718281828459045235"},
+		{"2.5", "B", "1", "316.2277660168379332"},
+		{"3", "B[V]", "V", "31.62277660168379332"},
+		{"5", "1", "Np", "1.609437912434100375"},
+		{"2", "[hp'_M]", "1", "0.000001"},
+		{"-3", "[hp'_C]", "1", "1000000"},
+		{"1.000000000000000001", "1", "Np", "0.000000000000000001"},
+		{"1.000000000000000001", "1", "B", "0.0000000000000000004"},
 		// The canonical value between the ends is out of range on its own; only the result must fit.
 		{"20", "B[W]", "TW", "100000000"},
 		{"-22", "B[W]", "pW", "0.0000000001"},
@@ -51,9 +60,6 @@ func TestSpecialRange(t *testing.T) {
 		{"-800", "Np", "1"},
 		{"400", "[pH]", "mol/l"},
 		{"400", "[hp'_Q]", "1"},
-		// The argument rounds to 1 in float64, so the logarithm's small nonzero result is lost.
-		{"1.000000000000000001", "1", "Np"},
-		{"1.000000000000000001", "1", "B"},
 	} {
 		d, err := Convert(decimal.MustParse(c.x), c.from, c.to)
 		assert.Check(t, cmp.ErrorIs(err, mu.ErrRange), "%s %s -> %s: got %s, %v", c.x, c.from, c.to, d, err)

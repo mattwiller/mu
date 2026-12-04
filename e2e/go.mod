@@ -1,10 +1,10 @@
 module github.com/mattwiller/mu/e2e
 
-go 1.21
+go 1.22
 
 require (
 	github.com/cockroachdb/apd/v3 v3.2.3
-	github.com/govalues/decimal v0.1.29
+	github.com/govalues/decimal v0.1.36
 	github.com/mattwiller/mu v0.2.0
 	github.com/mattwiller/mu/apd v0.2.0
 	github.com/mattwiller/mu/dec v0.2.0

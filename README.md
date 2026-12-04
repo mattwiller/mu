@@ -185,8 +185,8 @@ This backend has a fixed exponent range: the absolute value must be between 1e-1
 or zero. The fixed maximum scale of 19 decimal places means values near the lower limit carry fewer than 19 significant
 digits. Arithmetic rounds half to even. Out-of-range coefficients, values, and results—including nonzero results that
 would round to zero—return `mu.ErrRange`; factors such as `Ym` to `ym` and `[h]` to `J.s` are therefore unsupported.
-Square roots are evaluated natively. Other transcendental special functions use the `float64` path because the latest
-Go 1.21-compatible `govalues/decimal` release does not provide them.
+Square roots, exponentials, logarithms, and powers are evaluated natively. A conversion whose native evaluation leaves the
+range (such as `20 B[W]` to `TW`, via 1e20 W) is retried on the `float64` path, as are the tangent functions and `[hp'_Q]`.
 
 `Converter.Coefficients` returns the exact rational coefficients of a linear conversion (`y = a*x + b`),
 and `Converter.SpecialEnds` describes both ends of a conversion through a transcendental special unit.
