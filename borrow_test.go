@@ -1,6 +1,6 @@
 package mu
 
-// Borrow-safety regression tests. The wasm shim (cmd/muwasm) passes argument strings that alias its input buffer —
+// Borrow-safety regression tests. The wasm shim (wasm/cmd/muwasm) passes argument strings that alias its input buffer —
 // valid only for the duration of the call. The miss boundaries in case_mode.go clone before anything can retain them.
 // Each test borrows a string over a scratch buffer, forces a cache miss on a fresh modeState, then scribbles the
 // buffer: if any retention site kept the borrow instead of the clone, the cached value is now corrupted.

@@ -1,8 +1,8 @@
 // End-to-end benchmark for mu.wasm driven from a JS host.
 //
-//   tinygo build -o mu.wasm -target=wasip1 -buildmode=c-shared \
-//       -scheduler=none -no-debug ../cmd/muwasm
-//   node bench.mjs [path/to/mu.wasm]
+//   (cd ../wasm && tinygo build -o ../npm/mu.wasm -target=wasip1 -buildmode=c-shared \
+//       -scheduler=none -no-debug ./cmd/muwasm)
+//   node scripts/bench.mjs [path/to/mu.wasm]
 //
 // Measures the full path a real caller pays: JS string -> UTF-8 encode ->
 // guest input buffer -> exported call -> decode result string. Cases mirror

@@ -1,4 +1,4 @@
-package mu_test
+package e2e_test
 
 import (
 	"encoding/xml"
@@ -12,9 +12,11 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/apd/v3"
+	gvdecimal "github.com/govalues/decimal"
 	"github.com/mattwiller/mu"
 	muapd "github.com/mattwiller/mu/apd"
 	"github.com/mattwiller/mu/dec"
+	"github.com/mattwiller/mu/govalues"
 	"github.com/shopspring/decimal"
 	"gotest.tools/v3/assert"
 )
@@ -59,8 +61,8 @@ var convCases = []convCase{
 	{name: "dB -> 1", x: 20, from: "dB", to: "1", want: 100, tol: 1e-12},
 }
 
-// TestEndToEnd drives every case through all four backends and checks each result against the known
-// value (exactly where marked) as well as against the float64 result: the dec and apd results must match it within
+// TestEndToEnd drives every case through all five backends and checks each result against the known
+// value (exactly where marked) as well as against the float64 result: the decimal results must match it within
 // tolerance, and the big.Rat result must match it exactly for linear conversions.
 func TestEndToEnd(t *testing.T) {
 	for _, c := range convCases {
@@ -132,6 +134,26 @@ func TestEndToEnd(t *testing.T) {
 			}
 			assert.Check(t, relDiff(af, got) <= c.tol,
 				"apd and Float64 disagree: %s vs %v", ad, got)
+
+			// govalues
+			gc, err := govalues.NewConverterFromUnits(fromU, toU)
+			assert.NilError(t, err)
+			gx, err := gvdecimal.NewFromFloat64(c.x)
+			assert.NilError(t, err)
+			gd, err := gc.Convert(gx)
+			assert.NilError(t, err, "govalues Convert")
+			gf, ok := gd.Float64()
+			assert.Assert(t, ok, "govalues Float64")
+			assert.Check(t, relDiff(gf, c.want) <= c.tol,
+				"govalues: %v %s = %s %s, want %v", c.x, c.from, gd, c.to, c.want)
+			if c.exact {
+				gw, err := gvdecimal.NewFromFloat64(c.want)
+				assert.NilError(t, err)
+				assert.Check(t, gd.Cmp(gw) == 0,
+					"govalues: %v %s = %s %s, want exactly %v", c.x, c.from, gd, c.to, c.want)
+			}
+			assert.Check(t, relDiff(gf, got) <= c.tol,
+				"govalues and Float64 disagree: %s vs %v", gd, got)
 		})
 	}
 }
@@ -157,7 +179,7 @@ func sigFigs(s string) int {
 }
 
 func TestE2EConformance(t *testing.T) {
-	data, err := os.ReadFile("testdata/UcumFunctionalTests.xml")
+	data, err := os.ReadFile("../testdata/UcumFunctionalTests.xml")
 	assert.NilError(t, err, "read testdata")
 	var doc struct {
 		Conversion struct {

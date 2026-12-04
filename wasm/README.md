@@ -85,6 +85,6 @@ Malformed values and unknown units return the sentinel plus a message via
 
 - `wasm/api.go` — the platform-neutral core; all logic lives here and is
   covered by `go test` on any platform.
-- `cmd/muwasm/main.go` — the `//go:wasmexport` shim: pointer arithmetic
+- `wasm/cmd/muwasm/main.go` — the `//go:wasmexport` shim: pointer arithmetic
   only, no branches worth testing. `stub.go` keeps `go build ./...` green on
   non-wasm platforms.

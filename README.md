@@ -13,8 +13,9 @@ The package embeds the UCUM v2.2 tables of conversion factors, and converts nume
 commensurable units over `float64` and `math/big.Rat`.
 
 Fixed-precision decimal conversion is available in the subpackages
-[`mu/dec`](./dec) (`github.com/shopspring/decimal`) and
-[`mu/apd`](./apd) (`github.com/cockroachdb/apd/v3`).
+[`mu/dec`](./dec) (`github.com/shopspring/decimal`),
+[`mu/apd`](./apd) (`github.com/cockroachdb/apd/v3`), and
+[`mu/govalues`](./govalues) (`github.com/govalues/decimal`).
 
 ```go
 v, err := mu.Convert(1, "kg", "[lb_av]")    // 2.2046226218487757
@@ -127,11 +128,12 @@ yields case-sensitive codes (`KG` times `M` is `kg.m`).
 
 ### Decimal values
 
-The main package does not import a decimal library: fixed-precision decimal conversion is provided by a pair of
-companion packages built on top of the exact rational core:
+The main package does not import a decimal library: decimal conversion is provided by companion packages built on top
+of the exact rational core:
 
 - `github.com/mattwiller/mu/dec`, supporting `github.com/shopspring/decimal`
 - `github.com/mattwiller/mu/apd`, supporting `github.com/cockroachdb/apd/v3`
+- `github.com/mattwiller/mu/govalues`, supporting `github.com/govalues/decimal`
 
 ```go
 import "github.com/mattwiller/mu/dec"
@@ -139,6 +141,8 @@ import "github.com/mattwiller/mu/dec"
 d, err := dec.Convert(decimal.New(1, 0), "kg", "[lb_av]") // 2.20462262184877580722973801345027
 cv, err := dec.CaseInsensitive.NewConverter("CEL", "[DEGF]")
 ```
+
+For `dec` and `apd`:
 
 - Decimal representations are arbitrary-precision, so every UCUM conversion factor is representable,
   including extremes such as `Ym` to `ym` (1e48) and the physical constants `[h]`, `[k]`, `u` and `[m_e]`.
@@ -159,15 +163,34 @@ d, err := apd.Convert(apd.New(1, 0), "kg", "[lb_av]") // 2.204622621848775807229
 cv, err := apd.CaseInsensitive.NewConverter("CEL", "[DEGF]")
 ```
 
-The two backends produce the same result to 34 significant digits wherever both answer, but their working ranges
-differ at the extremes. `apd` evaluates transcendental functions at a significant-digit precision natively and carries
-results as far as `apd.MinExponent`; `dec` works in decimal places underneath, where the cost of an evaluation climbs
-superquadratically with depth, so it reports `mu.ErrRange` for a transcendental result below roughly `1e-1000` instead.
-Neither ever returns a silently flushed zero. Conversion factors and ordinary arithmetic are unaffected in both.
+The `dec` and `apd` backends produce the same result to 34 significant digits wherever both answer, but their working
+ranges differ at the extremes. `apd` evaluates transcendental functions at a significant-digit precision natively and
+carries results as far as `apd.MinExponent`; `dec` works in decimal places underneath, where the cost of an evaluation
+climbs superquadratically with depth, so it reports `mu.ErrRange` for a transcendental result below roughly `1e-1000`
+instead. Neither ever returns a silently flushed zero. Conversion factors and ordinary arithmetic are unaffected in both.
+
+`govalues` uses the value type `decimal.Decimal` and carries up to 19 significant digits (`govalues.Precision`):
+
+```go
+import (
+    "github.com/govalues/decimal"
+    "github.com/mattwiller/mu/govalues"
+)
+
+d, err := govalues.Convert(decimal.MustNew(1, 0), "kg", "[lb_av]") // 2.204622621848775807
+cv, err := govalues.CaseInsensitive.NewConverter("CEL", "[DEGF]")
+```
+
+This backend has a fixed exponent range: the absolute value must be between 1e-19 and 9,999,999,999,999,999,999,
+or zero. The fixed maximum scale of 19 decimal places means values near the lower limit carry fewer than 19 significant
+digits. Arithmetic rounds half to even. Out-of-range coefficients, values, and results—including nonzero results that
+would round to zero—return `mu.ErrRange`; factors such as `Ym` to `ym` and `[h]` to `J.s` are therefore unsupported.
+Square roots are evaluated natively. Other transcendental special functions use the `float64` path because the latest
+Go 1.21-compatible `govalues/decimal` release does not provide them.
 
 `Converter.Coefficients` returns the exact rational coefficients of a linear conversion (`y = a*x + b`),
 and `Converter.SpecialEnds` describes both ends of a conversion through a transcendental special unit.
-`mu/dec` and `mu/apd` are built entirely on these two methods; they can be used to support other value types as well.
+All three decimal backends are built entirely on these two methods; they can be used to support other value types as well.
 
 ## JS / Wasm
 
